@@ -125,7 +125,12 @@ function show(tab){
 }
 function blank(){d={title:'Untitled',size:12,layers:[]};save()}
 function connect(){
- modal('Connect AI',[['ChatGPT or another chat app',()=>pasteDesign()],['Local MCP setup',setupMcp]],'<p>Use a chat app to create editable layers, or let a local MCP client work directly on this canvas.</p><p>Already connected? Ask your assistant to “Preview my CutBloom canvas and add a small gold star.”</p>')
+ modal('Connect AI',[['ChatGPT direct connection',setupChatGpt],['Claude Desktop or local MCP',setupMcp],['Paste a design from chat',()=>pasteDesign()]],'<p>Connect an assistant to edit this canvas. Try asking it to trace a picture, add text and show a preview.</p>')
+}
+async function setupChatGpt(){
+ const {mcpServers:{CutBloom:config}}=await api('setup')
+ const command='"'+config.command.replaceAll('\\','/')+'" "'+config.args[0].replaceAll('\\','/')+'" --chatgpt'
+ modal('Connect ChatGPT',[['Copy local MCP command',async()=>{await navigator.clipboard.writeText(command);toast('Command copied')}]],'<p>Use the command below with an OpenAI Secure MCP Tunnel. In ChatGPT, add CutBloom as a custom MCP server using that tunnel. Then select CutBloom in chat, attach a picture and ask ChatGPT to import it.</p><textarea readonly aria-label="CutBloom MCP command">'+esc(command)+'</textarea><p>Setup requires a tunnel ID, a runtime key and custom MCP permissions. See the ChatGPT setup guide in the CutBloom GitHub repository.</p>')
 }
 function pasteDesign(raw=''){
  modal('Design with AI',[], '<p>Copy the instructions into your chat, then describe your design or attach a picture. Paste the JSON reply below.</p><button id=copyPrompt class="wide outline">Copy instructions</button><textarea id=reply aria-label="AI design" placeholder="Paste the design here"></textarea><p role=alert id=problem></p><button id=review class="wide primary">Preview design</button>')

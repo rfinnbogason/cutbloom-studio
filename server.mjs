@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {randomBytes} from 'node:crypto'
 import sharp from 'sharp'
 import {traceMask} from './trace.mjs'
+import {downloadPicture} from './attachments.mjs'
 import opentype from 'opentype.js'
 import {z} from 'zod'
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -22,17 +23,24 @@ const font=z.enum(fontNames),color=z.string().regex(/^#[a-fA-F0-9]{6}$/),num=z.n
 const item=z.object({id:z.string().uuid(),name:z.string().trim().min(1).max(150),x:num,y:num,w:length,h:length,color,angle:num,hidden:z.boolean().optional(),font:font.optional(),image:z.string().regex(/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/).optional(),path:z.string().regex(/^[Mm][MmLlCcQqZzHhVvSsAaTtEe0-9+., \n-]*$/).optional()})
 const doc=z.object({title:z.string().max(100),size:z.number().min(1).max(48),layers:z.array(item).max(300)})
 const fields=item.omit({id:true,image:true,path:true}).partial().shape
-function connector(){
+function connector(chatgpt=false){
  const server=new McpServer({name:'CutBloom',version:'1.0.0'})
- function tool(name,description,inputSchema){
- server.registerTool(name,{description,inputSchema},async args=>{
- if(process.argv.includes('--stdio'))await ensureRunning()
+ function tool(name,description,inputSchema,_meta){
+ const readOnlyHint=['canvas','preview','inbox','svg','cut_svg'].includes(name)
+ const annotations={readOnlyHint,destructiveHint:['edit','remove','trace'].includes(name),openWorldHint:name==='import_attachment'}
+ server.registerTool(name,{description,inputSchema,annotations,_meta},async args=>{
+ if(process.argv.includes('--stdio')||chatgpt)await ensureRunning()
  const r=await fetch(url+'/action',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({name,args})})
  const t=await r.text()
  return {isError:!r.ok,content:[r.ok&&name==='preview'?{type:'image',mimeType:'image/png',data:t}:{type:'text',text:t}]}
  })}
- tool('inbox','List pictures placed in CutBloom/Inbox',{})
- tool('import_picture','Place a picture from CutBloom/Inbox onto the mat',{filename:z.string()})
+ if(chatgpt){
+  const file=z.object({download_url:z.string().url(),file_id:z.string().min(1),mime_type:z.string().optional(),file_name:z.string().optional()})
+  tool('import_attachment','Import the image the user attached in ChatGPT into CutBloom as a new layer. Use the returned layer id with trace and edit.',{file,name:item.shape.name.optional()},{'openai/fileParams':['file']})
+ }else{
+  tool('inbox','List pictures placed in the CutBloom Picture inbox',{})
+  tool('import_picture','Place a picture from the CutBloom Picture inbox onto the mat',{filename:z.string()})
+ }
  tool('canvas','List layers bottom first. Coordinates 0–1000 from top left. Angles in degrees.',{})
  tool('preview','View current design',{})
  tool('add','Add text (set font), shape ('+Object.keys(shapes).join(', ')+'), SVG path in 0–100 coordinates, or base64 image',{...fields,name:item.shape.name,path:item.shape.path,imageBase64:z.string().optional()})
@@ -52,6 +60,7 @@ async function ensureRunning(){
  throw Error('Could not start CutBloom on '+url)
 }
 if(process.argv.includes('--start'))await ensureRunning()
+else if(process.argv.includes('--chatgpt'))await connector(true).connect(new StdioServerTransport())
 else if(process.argv.includes('--stdio'))await connector().connect(new StdioServerTransport())
 else{
 const app=express(),fonts=Object.fromEntries(Object.entries(fontFiles).map(([name,f])=>[name,opentype.loadSync(fileURLToPath(new URL('public/'+f+'-latin-400-normal.woff',import.meta.url)))]))
@@ -115,6 +124,13 @@ app.post('/cut',async(req,res)=>{
 })
 app.post('/action',async(req,res)=>{
  const {name,args:a}=req.body
+ if(name==='import_attachment'){
+  const pic=await picture((await downloadPicture(a.file)).toString('base64'))
+  const name=a.name||a.file.file_name?.trim().slice(0,150)||'ChatGPT image'
+  const entry={...layer(name,(1000-pic.w)/2,(1000-pic.h)/2),...pic}
+  save({...d,layers:[...d.layers,entry]});redo=[]
+  return res.json({id:entry.id,name:entry.name,x:entry.x,y:entry.y,w:entry.w,h:entry.h,type:'image'})
+ }
  if(name==='trace'||name==='cut_svg'){
  const before=rev, target=d.layers.find(l=>l.id===a.id)
  if(name==='trace'&&!target?.image)throw Error('Select a picture layer')

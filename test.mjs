@@ -8,7 +8,13 @@ import {spawn} from 'node:child_process'
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 const dir=fs.mkdtempSync(os.tmpdir()+'/cutbloom-')
 process.env.CUTBLOOM_TEST=dir
-let server=spawn(process.execPath,['server.mjs'],{stdio:['ignore','pipe','inherit']})
+// Emulate a signed ChatGPT file response without an account or public URL.
+const testImage=await sharp({create:{width:32,height:32,channels:3,background:'#228877'}}).png().toBuffer()
+const fixture=`const original=fetch;globalThis.fetch=(url,options)=>
+ String(url)==='https://files.oaiusercontent.com/test-image'
+ ?Promise.resolve(new Response(Buffer.from('${testImage.toString('base64')}','base64')))
+ :original(url,options)`
+let server=spawn(process.execPath,['--import','data:text/javascript;base64,'+Buffer.from(fixture).toString('base64'),'server.mjs'],{stdio:['ignore','pipe','inherit']})
 process.on('exit',()=>server.kill())
 await new Promise(ok=>server.stdout.once('data',ok))
 const b=await chromium.launch({channel:'chrome'}),p=await b.newPage({viewport:{width:1430,height:890}})
@@ -41,14 +47,28 @@ let id=JSON.parse(await call('import_picture',{filename:'example.png'}))
 await call('edit',{id,x:130});await call('trace',{id});await call('cut_svg')
 await call('remove',{id})
 await client.close()
+client=new Client({name:'ChatGPT attachment test',version:'1'})
+await client.connect(new StdioClientTransport({env:{...process.env},command:process.execPath,args:['server.mjs','--chatgpt']}))
+const tools=(await client.listTools()).tools
+const assert=(await import('node:assert/strict')).default
+assert.deepEqual(tools.find(t=>t.name==='import_attachment')._meta['openai/fileParams'],['file'])
+assert.ok(!tools.some(t=>t.name==='inbox'))
+const file={file_id:'file-test',download_url:'https://files.oaiusercontent.com/test-image',file_name:'Chat photo.png'}
+const attachment=JSON.parse(await call('import_attachment',{file}))
+await p.getByText('Chat photo.png',{exact:true}).waitFor()
+await call('edit',{id:attachment.id,x:150})
+assert.equal(JSON.parse(await call('canvas')).layers.find(l=>l.id===attachment.id).x,150)
+const rejected=await client.callTool({name:'import_attachment',arguments:{file:{...file,download_url:'http://127.0.0.1:47313/state'}}})
+assert.equal(rejected.isError,true)
+await call('remove',{id:attachment.id})
+await client.close()
 await p.reload();await p.click('#shapeStar');await p.waitForSelector('#paint')
 await p.mouse.move(750,425);await p.mouse.down();await p.mouse.move(680,410,{steps:4});await p.mouse.up();await p.waitForTimeout(300)
 await p.click('#tabText');await p.fill('#words','Happy');await p.click('#options button');await p.waitForSelector('#word')
 await p.click('#exportBtn');let [out]=await Promise.all([p.waitForEvent('download'),p.click('#action2')])
 console.log(out.suggestedFilename(),(await sharp(await out.path()).metadata()).width)
-const {default:assert}=await import('node:assert/strict')
 const read=async()=>await (await p.request.get('http://127.0.0.1:47313/state')).json()
-await p.click('#ai');await p.click('#action0')
+await p.click('#ai');await p.click('#action2')
 await p.fill('#reply','{"layers":[{"name":"Star","color":"<script>"}]}')
 await p.click('#review');assert.ok(await p.textContent('#problem'))
 const design={layers:[{name:"Rose",font:"Bold",x:150,y:100,w:700,h:200,color:"#105a88"},{name:"Heart",x:250,y:400,w:500,h:500,color:"#ec3253"}]}

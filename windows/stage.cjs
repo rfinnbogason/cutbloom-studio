@@ -3,6 +3,7 @@ const out='windows/stage/'
 fs.rmSync(path.resolve(out),{recursive:true,force:true})
 const copy=(src,dest=src)=>{fs.mkdirSync(path.dirname(out+dest),{recursive:true});fs.cpSync(src,out+dest,{recursive:true})}
 copy(process.execPath,'runtime/node.exe')
+copy('attachments.mjs','runtime/attachments.mjs')
 copy('trace.mjs','runtime/trace.mjs');copy('flower.ico');copy('LICENSE','licenses/CutBloom.txt');fs.mkdirSync(out+'runtime/public',{recursive:true});for(const file of fs.readdirSync('public'))if(/\.(html|js|mjs|css|woff)$/.test(file)||/^dm-sans-latin-(400|500|600|700|800)-normal\.woff2$/.test(file)||file==='font-licenses')copy('public/'+file,'runtime/public/'+file)
 const seen=new Set()
 function include(name,base=''){

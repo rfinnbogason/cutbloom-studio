@@ -11,6 +11,7 @@ canvas.tmp
 windows/stage/
 windows/tools/webview2/
 windows/tools/webview2.zip
+windows/tools/tunnel/
 windows/*.exe
 public/bundle.js
 public/*.woff

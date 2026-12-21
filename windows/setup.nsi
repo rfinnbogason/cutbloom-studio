@@ -16,6 +16,7 @@ SetCompressor /SOLID lzma
 Section
  SetShellVarContext current
  SetOutPath "$INSTDIR"
+ IfFileExists "$INSTDIR\runtime\node.exe" 0 +2
  ExecWait '"$INSTDIR\runtime\node.exe" "$INSTDIR\runtime\server.mjs" --stop'
  File /r "stage\*"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -23,12 +24,13 @@ Section
  CreateShortcut "$SMPROGRAMS\CutBloom Studio.lnk" "$INSTDIR\CutBloom.exe"
  CreateShortcut "$DESKTOP\CutBloom Studio.lnk" "$INSTDIR\CutBloom.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CutBloomStudio" "DisplayName" "CutBloom Studio"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CutBloomStudio" "DisplayVersion" "1.0.0"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CutBloomStudio" "DisplayVersion" "1.1.0"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CutBloomStudio" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CutBloomStudio" "DisplayIcon" "$INSTDIR\CutBloom.exe"
 SectionEnd
 Section "Uninstall"
  SetShellVarContext current
+ IfFileExists "$INSTDIR\runtime\node.exe" 0 +2
  ExecWait '"$INSTDIR\runtime\node.exe" "$INSTDIR\runtime\server.mjs" --stop'
  ExecWait '"$INSTDIR\runtime\node.exe" "$INSTDIR\runtime\claude.cjs" --remove'
  Delete "$SMPROGRAMS\CutBloom Studio.lnk"
@@ -44,3 +46,4 @@ Section "Uninstall"
  Delete "$INSTDIR\Uninstall.exe"
  RMDir "$INSTDIR"
 SectionEnd
+
