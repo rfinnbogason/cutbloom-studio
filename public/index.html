@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>CutBloom Studio</title><link rel=stylesheet href="style.css"></head>
+<body><header><strong><svg viewBox="0 0 40 40" width="36"><g fill="#10957f"><ellipse cx="20" cy="20" rx="9" ry="20"/><ellipse cx="20" cy="20" rx="9" ry="20" transform="rotate(60 20 20)"/><ellipse cx="20" cy="20" rx="9" ry="20" transform="rotate(120 20 20)"/></g><circle cx="20" cy="20" r="6" fill="#fff"/></svg>CutBloom</strong>
+<button id=fileMenu>File <i data-lucide=chevron-down></i></button><span class=line></span><button id=undo title=Undo><i data-lucide=undo-2></i></button><button id=redo title=Redo><i data-lucide=redo-2></i></button>
+<div class=title><input maxlength=100 id=project aria-label="Project name"><i data-lucide=pencil></i></div>
+<div class=space></div><span id=status>Saved locally</span><button class=outline id=ai><i data-lucide=sparkles></i>Connect AI</button><button class=primary id=exportBtn><i data-lucide=download></i>Export</button></header>
+<main><nav></nav><aside id=library></aside><section>
+<div id=bar></div><div id=viewport><div id=paper><div id=design></div><div id=selection><b></b><b></b><b></b><b></b></div></div></div>
+<footer><button id=grid title="Show grid"><i data-lucide=grid-2x2></i></button><span id=size></span><div class=space></div><button id=minus><i data-lucide=minus></i></button><span id=percent></span><button id=plus><i data-lucide=plus></i></button><button id=fit title="Fit canvas"><i data-lucide=maximize></i></button></footer></section><aside id=layers></aside></main>
+<dialog></dialog><input hidden type=file id=upload accept="image/*,.json"><output hidden></output><script src="bundle.js"></script></body></html>
